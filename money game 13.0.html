@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emerald Tycoon: Final Guardians v12.5</title>
+    <link id="favicon" rel="icon" href="">
+    <style>
+        :root {
+            --primary: #4ade80;
+            --money-color: #4ade80;
+            --bg: #020202;
+            --danger: #ff4444;
+            --blue-good: #3b82f6;
+            --rebirth: #a855f7;
+        }
+
+        body, html { 
+            margin: 0; padding: 0; height: 100%; width: 100%; 
+            font-family: 'Segoe UI', sans-serif; color: white; 
+            overflow: hidden; user-select: none; background: var(--bg);
+        }
+
+        .version-box {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            animation: spin3D 4s linear infinite; font-weight: bold; color: var(--primary);
+            z-index: 100; font-size: 1.2rem;
+        }
+        @keyframes spin3D { from { transform: translateX(-50%) rotateY(0deg); } to { transform: translateX(-50%) rotateY(360deg); } }
+
+        /* BALÃO DE FALA */
+        .speech-bubble {
+            position: absolute; background: white; color: black;
+            padding: 5px 12px; border-radius: 10px; font-size: 14px;
+            font-weight: 900; pointer-events: none; z-index: 200;
+            white-space: nowrap; transform: translate(-20%, -50px);
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        .speech-bubble::after {
+            content: ''; position: absolute; bottom: -10px; left: 20px;
+            border-left: 10px solid transparent; border-right: 10px solid transparent;
+            border-top: 10px solid white;
+        }
+
+        /* INIMIGOS */
+        .enemy {
+            position: absolute; color: var(--danger); font-size: 35px; font-weight: bold; 
+            cursor: crosshair; z-index: 100; text-shadow: 0 0 10px red;
+        }
+        .enemy::before, .enemy::after { content: 'v'; position: absolute; font-size: 10px; top: -5px; color: inherit; }
+        .enemy::before { left: 5px; transform: rotate(-20deg); }
+        .enemy::after { right: 5px; transform: rotate(20deg); }
+
+        .super-enemy { font-size: 80px !important; text-shadow: 0 0 30px #ff0000; z-index: 101; }
+        .blue-enemy { color: var(--blue-good) !important; text-shadow: 0 0 20px var(--blue-good) !important; }
+        .ally-mini { font-size: 22px !important; transition: none !important; }
+        .exploding { transform: scale(4); opacity: 0; transition: 0.4s; pointer-events: none; }
+
+        /* LASER */
+        #laser-beam {
+            position: fixed; top: 0; left: 0; height: 5px; background: red;
+            box-shadow: 0 0 20px red; z-index: 99; pointer-events: none; display: none;
+            transform-origin: 0 50%;
+        }
+
+        /* JOGO */
+        .main-hud { position: absolute; top: 75px; width: 100%; display: flex; justify-content: center; gap: 15px; z-index: 10; }
+        #game-container { display: flex; width: 100%; height: 100vh; align-items: center; justify-content: center; }
+        
+        .side-upgrades { 
+            width: 300px; height: 75vh; background: rgba(10,10,10,0.95); 
+            border: 2px solid var(--primary); border-radius: 20px; padding: 20px;
+            display: flex; flex-direction: column; position: absolute;
+            backdrop-filter: blur(10px); z-index: 20;
+        }
+
+        #click-symbol {
+            width: 180px; height: 180px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 90px; cursor: pointer; transition: 0.1s;
+            background: radial-gradient(circle, #2ecc71 0%, #14532d 100%);
+            border: 8px solid var(--primary); box-shadow: 0 0 30px var(--primary);
+        }
+        #click-symbol.frozen { filter: grayscale(1) blur(4px); cursor: not-allowed; }
+
+        .btn { background: #111; border: 2px solid var(--primary); color: white; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .btn:hover:not(:disabled) { background: var(--primary); color: black; }
+        .up-card { background: #151515; border: 1px solid #222; padding: 12px; border-radius: 12px; margin-bottom: 10px; cursor: pointer; }
+        .up-card.available { border-color: var(--primary); box-shadow: 0 0 15px var(--primary); }
+
+        #money-display { font-size: 4rem; font-weight: 900; color: var(--money-color); margin: 0; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: #111; padding: 40px; border-radius: 25px; border: 2px solid var(--primary); text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div id="laser-beam"></div>
+    <div id="notif-banner" style="position: fixed; top: -100px; left: 50%; transform: translateX(-50%); background: var(--primary); color: #000; padding: 15px 30px; border-radius: 0 0 15px 15px; font-weight: 900; transition: 0.5s; z-index: 2000;">UPGRADE!</div>
+    <div class="version-box">v12.5 - BLUE ALLIANCE FIXED</div>
+
+    <!-- TELA INICIAL -->
+    <div id="screen-title" class="screen" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh;">
+        <h1 style="font-size: 5rem; color: var(--primary); margin: 0;">EMERALD TYCOON</h1>
+        <div style="display: flex; align-items: center; gap: 60px; margin-top: 40px;">
+            <div onclick="toggleModeMenu('normal')" style="font-size:3rem; cursor:pointer;">◀</div>
+            <div id="menu-normal" style="text-align: center; width: 250px;">
+                <h2>MODO NORMAL</h2>
+                <button class="btn" style="font-size: 1.5rem; width: 100%;" onclick="changeScreen('screen-slots')">JOGAR</button>
+            </div>
+            <div id="menu-hardcore" style="text-align: center; width: 250px; display: none;">
+                <h2 style="color: red;">HARDCORE</h2>
+                <button class="btn" style="font-size: 1.5rem; width: 100%; border-color: red;" onclick="startHardmode()">INICIAR</button>
+            </div>
+            <div onclick="toggleModeMenu('hard')" style="font-size:3rem; cursor:pointer;">▶</div>
+        </div>
+    </div>
+
+    <!-- SELEÇÃO DE SLOTS (MODO NORMAL) -->
+    <div id="screen-slots" class="modal">
+        <div class="modal-content">
+            <h2>Selecione seu Perfil</h2>
+            <div style="display:flex; flex-direction: column; gap: 10px; margin: 25px 0;">
+                <button class="btn" onclick="loadSlot(0)">SLOT 1 - <span id="slot-0-info">Vazio</span></button>
+                <button class="btn" onclick="loadSlot(1)">SLOT 2 - <span id="slot-1-info">Vazio</span></button>
+                <button class="btn" onclick="loadSlot(2)">SLOT 3 - <span id="slot-2-info">Vazio</span></button>
+            </div>
+            <button class="btn" onclick="location.reload()">Voltar</button>
+        </div>
+    </div>
+
+    <!-- TELA JOGO -->
+    <div id="screen-game" style="display:none;">
+        <div class="main-hud">
+            <button class="btn" onclick="doRebirth()" id="rebirth-btn">RENASCER</button>
+            <button class="btn" onclick="openModal('modal-shop')">🎨 CORES</button>
+            <button class="btn" onclick="openModal('modal-settings')">⚙️ CONFIGS</button>
+            <button class="btn" id="save-btn" onclick="saveCurrentSlot(true)">💾 SALVAR</button>
+        </div>
+
+        <div id="game-container">
+            <div id="sidebar" class="side-upgrades"><div id="upgrade-list" style="overflow-y: auto; flex-grow: 1;"></div></div>
+            <div class="click-area">
+                <div id="money-display">R$ 0</div>
+                <div id="rebirth-txt" style="color: var(--rebirth); font-weight: bold; margin-bottom: 10px;">PRESTÍGIO: 0</div>
+                <div id="click-symbol">$</div>
+                <div id="alliance-txt" style="color:var(--blue-good); font-weight:bold; margin-top:10px; display:none;">ALIANÇA AZUL ATIVA!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="modal-gameover" class="modal" style="background:rgba(120,0,0,0.98); z-index:9999;">
+        <div class="modal-content">
+            <h1 id="go-title" style="font-size: 3rem;">GAME OVER</h1>
+            <p id="go-msg"></p>
+            <button class="btn" onclick="location.reload()">RECOMEÇAR</button>
+        </div>
+    </div>
+
+    <script>
+        const SFX_MONEY = new Audio("https://actions.google.com/sounds/v1/foley/clink_clank.ogg");
+        const SFX_PURCHASE = new Audio("https://www.soundjay.com/misc/sounds/cash-register-05.mp3");
+        const SFX_EXPLODE = new Audio("https://assets.mixkit.co/active_storage/sfx/1105/1105-preview.mp3");
+        const SFX_ALLIANCE = new Audio("https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3");
+        const SFX_LASER = new Audio("https://assets.mixkit.co/active_storage/sfx/2587/2587-preview.mp3");
+
+        const COLORS = [{name:"Esmeralda",hex:"#4ade80"},{name:"Safira",hex:"#3b82f6"},{name:"Rubi",hex:"#ef4444"},{name:"Ouro",hex:"#fbbf24"}];
+        const UPGRADES = [{name:"Cliques+",cost:20,power:1},{name:"Auto Bot",cost:150,power:8},{name:"Sentinela",cost:1000,power:0},{name:"Indústria",cost:15000,power:800}];
+
+        let state = { money: 0, rebirths: 0, rebirthCost: 4000, clickLvl: 1, autoLvl: [0,0,0,0], slayerLvl: 0, activeColor: "#4ade80", sidebarSide: "right", isHardmode: false };
+        let slotAtivo = null, enemies = [], allies = [], blueEnemy = null, mouseX = 0, mouseY = 0;
+        let isFrozen = false, allianceActive = false, blueHoverTimer = null, suspicion = 0, lastClick = 0;
+
+        function toggleModeMenu(m) {
+            document.getElementById('menu-normal').style.display = (m==='normal'?'block':'none');
+            document.getElementById('menu-hardcore').style.display = (m==='hard'?'block':'none');
+        }
+
+        function startHardmode() { slotAtivo = "HARD"; state.isHardmode = true; initGame(); document.getElementById('save-btn').style.display='none'; }
+        function loadSlot(i) { slotAtivo = i; const s = localStorage.getItem('emerald_v125_'+i); if(s) state = JSON.parse(s); initGame(); }
+
+        function initGame() {
+            document.getElementById('screen-title').style.display = 'none';
+            document.getElementById('screen-slots').style.display = 'none';
+            document.getElementById('screen-game').style.display = 'flex';
+            applyTheme(); setSidebar(state.sidebarSide); buildUpgradeList(); updateUI();
+        }
+
+        document.getElementById('click-symbol').addEventListener('mousedown', () => {
+            if(isFrozen) return;
+            const now = Date.now();
+            if(now - lastClick < 20) { suspicion++; if(suspicion > 7) { localStorage.removeItem('emerald_v125_'+slotAtivo); location.reload(); } } else suspicion = 0;
+            lastClick = now;
+
+            state.money += ((state.isHardmode ? 0.1 : 1) + (state.clickLvl - 1) * UPGRADES[0].power) * Math.pow(3, state.rebirths);
+            SFX_MONEY.currentTime = 0; SFX_MONEY.play(); updateUI();
+        });
+
+        function spawnEnemy(type) {
+            if(!state.isHardmode && state.rebirths < 2 && type !== 'blue') return;
+            const e = document.createElement('div');
+            e.className = 'enemy ' + (type==='blue'?'blue-enemy':'') + (type==='super'?'super-enemy':'');
+            e.innerText = '&';
+            e.dataset.hp = (type==='super' ? 3 : 1);
+
+            let x = Math.random()*window.innerWidth, y = Math.random()*window.innerHeight;
+            if(type !== 'blue') {
+                const side = Math.floor(Math.random()*4);
+                x = side===0?-50 : side===1?window.innerWidth+50 : Math.random()*window.innerWidth;
+                y = side===2?-50 : side===3?window.innerHeight+50 : Math.random()*window.innerHeight;
+            }
+            e.style.left = x+'px'; e.style.top = y+'px';
+            
+            if(type === 'blue') {
+                e.onmouseenter = () => {
+                    if(!allianceActive && state.isHardmode) {
+                        showBubble(e, "O que você quer?");
+                        blueHoverTimer = setTimeout(() => formAlliance(e), 2000);
+                    }
+                };
+                e.onmouseleave = () => { clearTimeout(blueHoverTimer); removeBubble(e); };
+            }
+
+            e.onclick = (event) => {
+                event.stopPropagation();
+                if(type === 'blue') gameOver("ASSASSINO!", "Você matou seu único aliado.");
+                else { e.dataset.hp--; if(e.dataset.hp <= 0) killEnemy(e); }
+            };
+
+            document.body.appendChild(e);
+            const obj = { el: e, x: x, y: y, type: type, laserCooldown: 0 };
+            if(type==='blue') blueEnemy = obj; else enemies.push(obj);
+        }
+
+        function formAlliance(e) {
+            allianceActive = true;
+            SFX_ALLIANCE.play();
+            showBubble(e, "ENTENDIDO! ATACAR!");
+            document.getElementById('alliance-txt').style.display = 'block';
+            for(let i=0; i<4; i++) {
+                setTimeout(() => {
+                    const ally = document.createElement('div');
+                    ally.className = 'enemy blue-enemy ally-mini'; ally.innerText = '&';
+                    ally.style.left = e.style.left; ally.style.top = e.style.top;
+                    document.body.appendChild(ally);
+                    allies.push({ el: ally, x: parseFloat(e.style.left), y: parseFloat(e.style.top) });
+                }, i * 300);
+            }
+        }
+
+        function showBubble(target, txt) {
+            removeBubble(target);
+            const b = document.createElement('div');
+            b.className = 'speech-bubble'; b.innerText = txt;
+            target.appendChild(b);
+        }
+        function removeBubble(target) { const b = target.querySelector('.speech-bubble'); if(b) b.remove(); }
+
+        function killEnemy(el) {
+            el.classList.add('exploding'); SFX_EXPLODE.currentTime=0; SFX_EXPLODE.play();
+            setTimeout(() => { el.remove(); enemies = enemies.filter(en => en.el !== el); }, 400);
+        }
+
+        window.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+
+        setInterval(() => {
+            if(!slotAtivo) return;
+
+            // Inimigos Vermelhos
+            enemies.forEach(en => {
+                const dx = (window.innerWidth/2)-en.x, dy = (window.innerHeight/2)-en.y, dist = Math.sqrt(dx*dx+dy*dy);
+                if(dist > 100) {
+                    en.x += dx/dist * (en.type==='super' ? 1.5 : 3.5);
+                    en.y += dy/dist * (en.type==='super' ? 1.5 : 3.5);
+                } else { state.money -= (state.money*0.02) + (state.isHardmode ? 0.8 : 0.4); }
+                en.el.style.left = en.x+'px'; en.el.style.top = en.y+'px';
+
+                if(en.type === 'super' && Date.now() > en.laserCooldown) {
+                    fireLaser(en); en.laserCooldown = Date.now() + 6000;
+                }
+            });
+
+            // Azul Líder
+            if(blueEnemy) {
+                if(!allianceActive) {
+                    const dx = mouseX-blueEnemy.x, dy = mouseY-blueEnemy.y;
+                    blueEnemy.x += dx*0.025; blueEnemy.y += dy*0.025;
+                } else if(enemies.length > 0) {
+                    const dx = enemies[0].x-blueEnemy.x, dy = enemies[0].y-blueEnemy.y, dist = Math.sqrt(dx*dx+dy*dy);
+                    blueEnemy.x += dx/dist*7; blueEnemy.y += dy/dist*7;
+                    if(dist < 40) killEnemy(enemies[0].el);
+                }
+                blueEnemy.el.style.left = blueEnemy.x+'px'; blueEnemy.el.style.top = blueEnemy.y+'px';
+            }
+
+            // Tropa Aliada
+            allies.forEach(al => {
+                if(enemies.length > 0) {
+                    const dx = enemies[0].x-al.x, dy = enemies[0].y-al.y, dist = Math.sqrt(dx*dx+dy*dy);
+                    al.x += dx/dist*10; al.y += dy/dist*10;
+                    if(dist < 30) killEnemy(enemies[0].el);
+                } else { al.x += (Math.random()-0.5)*15; al.y += (Math.random()-0.5)*15; }
+                al.el.style.left = al.x+'px'; al.el.style.top = al.y+'px';
+            });
+
+            if(Math.random() < 0.05) spawnEnemy('red');
+            if(state.rebirths >= 3 && Math.random() < 0.01) spawnEnemy('super');
+            if(state.isHardmode && !blueEnemy && Math.random() < 0.01) spawnEnemy('blue');
+
+            let passivo = 0; UPGRADES.forEach((up, i) => { if(i>0) passivo += state.autoLvl[i]*up.power; });
+            state.money += (passivo * Math.pow(3, state.rebirths)) / 10;
+            updateUI();
+        }, 100);
+
+        function fireLaser(en) {
+            const laser = document.getElementById('laser-beam');
+            const dx = mouseX - en.x, dy = mouseY - en.y, dist = Math.sqrt(dx*dx + dy*dy);
+            laser.style.width = dist + "px"; laser.style.left = en.x + "px"; laser.style.top = en.y + "px";
+            laser.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`;
+            laser.style.display = "block"; SFX_LASER.play();
+            isFrozen = true; document.getElementById('click-symbol').classList.add('frozen');
+            setTimeout(() => { laser.style.display = "none"; isFrozen = false; document.getElementById('click-symbol').classList.remove('frozen'); }, 2000);
+        }
+
+        function updateUI() {
+            document.getElementById('money-display').innerText = `R$ ${state.money.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById('rebirth-txt').innerText = "PRESTÍGIO: " + state.rebirths;
+            const limit = state.isHardmode ? -40 : -98;
+            if(state.money <= limit) gameOver("FALÊNCIA!", "Os demônios venceram.");
+            
+            const rBtn = document.getElementById('rebirth-btn');
+            rBtn.style.display = state.money >= state.rebirthCost * 0.7 ? "block" : "none";
+            rBtn.disabled = state.money < state.rebirthCost;
+            buildUpgradeList();
+        }
+
+        function buildUpgradeList() {
+            const list = document.getElementById('upgrade-list'); list.innerHTML = '';
+            UPGRADES.forEach((up, i) => {
+                const lvl = (i===0)?state.clickLvl:(i===2?state.slayerLvl:state.autoLvl[i]);
+                const cost = Math.floor(up.cost * Math.pow(1.8, lvl));
+                const card = document.createElement('div');
+                card.className = `up-card ${state.money >= cost ? 'available' : ''}`;
+                card.onclick = () => { if(state.money >= cost) { state.money -= cost; SFX_PURCHASE.play(); if(i===0) state.clickLvl++; else if(i===2) state.slayerLvl++; else state.autoLvl[i]++; updateUI(); }};
+                card.innerHTML = `<b>${up.name}</b><br><small>R$ ${cost.toLocaleString()}</small><br>Lv.${lvl}`;
+                list.appendChild(card);
+            });
+        }
+
+        function gameOver(t, m) {
+            if(state.isHardmode) localStorage.removeItem('emerald_v125_'+slotAtivo);
+            document.getElementById('go-title').innerText = t; document.getElementById('go-msg').innerText = m;
+            document.getElementById('modal-gameover').style.display = 'flex';
+        }
+
+        function applyTheme() { document.documentElement.style.setProperty('--primary', state.activeColor); }
+        function setSidebar(s) { state.sidebarSide = s; const el = document.getElementById('sidebar'); if(s==='left'){ el.style.left='20px'; el.style.right='auto'; } else { el.style.right='20px'; el.style.left='auto'; } }
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; if(id==='modal-shop') buildColorShop(); }
+        function closeModals() { document.querySelectorAll('.modal').forEach(m => { if(m.id!=='screen-slots') m.style.display='none'; }); }
+        function buildColorShop() {
+            const l = document.getElementById('color-list'); l.innerHTML = '';
+            COLORS.forEach(c => {
+                const btn = document.createElement('button'); btn.className = 'btn'; btn.style.borderColor = c.hex; btn.innerText = c.name;
+                btn.onclick = () => { state.activeColor = c.hex; applyTheme(); };
+                l.appendChild(btn);
+            });
+        }
+        function saveCurrentSlot(n) { if(!state.isHardmode) localStorage.setItem('emerald_v125_'+slotAtivo, JSON.stringify(state)); if(n) alert("Salvo!"); }
+        function doRebirth() { if(state.money >= state.rebirthCost) { state.rebirths++; state.money = 0; state.clickLvl = 1; state.autoLvl = [0,0,0,0]; state.slayerLvl = 0; state.rebirthCost *= 6; updateUI(); buildUpgradeList(); } }
+        window.onkeydown = (e) => { if(e.key === "Escape") closeModals(); };
+    </script>
+</body>
+</html>
